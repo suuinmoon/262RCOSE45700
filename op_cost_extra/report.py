@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BENCH = {'vit': ('ViT-B/16', 45.003), 'resnet': ('ResNet-50 split128', 20.566)}   # PE1 B1 eager representative_ms
+BENCH = {'vit': ('ViT-B/16', 45.003), 'resnet': ('ResNet-50 split128', 20.566), 'bert': ('BERT-base', 18.471)}   # PE1 B1 eager representative_ms
+
+VIT_CAT = [(1, 'vit_004_cat', 45.003), (4, 'vit_b4_004_cat', 122.690)]
 
 
 def main():
@@ -25,6 +27,12 @@ def main():
                 if v['id'] in cost: s[g['cls'] == 'npu'] += v['count']*get[key](cost[v['id']])/1000
             t = s[True]+s[False]
             print(f'| {title} | {label} | {s[True]:.3f} | {s[False]:.3f} | {t:.3f} | {meas:.3f} | {t/meas:.2f} | {meas-t:+.3f} |')
+    print('\n### ViT cat (class token + 패치 토큰), PE1 Eager\n')
+    print('| batch | cat 중앙값 ms | 평균 ± SD ms | 연속 ms | bench 실측 ms | cat 비중 | 실측−cat ms |')
+    print('|---|---|---|---|---|---|---|')
+    for b, vid, meas in VIT_CAT:
+        r = cost[vid]; pc = r['per_call']; med = pc['median_us']/1000
+        print(f"| {b} | {med:.3f} | {pc['mean_us']/1000:.3f} ± {pc['stdev_us']/1000:.3f} | {r['back_to_back_us_per_call']/1000:.3f} | {meas:.3f} | {med/meas:.1%} | {meas-med:.3f} |")
     for m, (title, _) in BENCH.items():
         d = count[m]
         print(f"\n### {title}: {d['total']}회 호출 {d['by_class']}, 고유 {d['n_groups']}종 (변형 {d['n_variants']}개), 측정 실패 {missing[m] or '없음'}\n")

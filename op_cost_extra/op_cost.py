@@ -28,7 +28,7 @@ WARMUP, CALLS, TIMEOUT_S = 10, 200, 900
 
 
 def child(vid, model, op, cache, out_path):
-    rec = dict(id=vid, model=model, op=op, batch=1, warmup=WARMUP, calls=CALLS, status='running')
+    rec = dict(id=vid, model=model, op=op, batch=batch_of(model), warmup=WARMUP, calls=CALLS, status='running')
     try:
         import torch
         import furiosa.torch as ft
@@ -77,6 +77,10 @@ def child(vid, model, op, cache, out_path):
     append(out_path, rec)
 
 
+def batch_of(model):
+    return 4 if model == 'vit_b4' else 1
+
+
 def append(path, rec):
     with open(path, 'a') as f: f.write(json.dumps(rec, ensure_ascii=False)+'\n')
 
@@ -104,9 +108,9 @@ def main():
             try:
                 rc = subprocess.run([sys.executable, '-u', __file__, '--out', a.out, '--child', vid, m, op, str(HERE/'cache'/stamp/vid)],
                                     stdout=lf, stderr=subprocess.STDOUT, env=env, timeout=TIMEOUT_S).returncode
-                if vid not in ids_in(a.out): append(a.out, dict(id=vid, model=m, op=op, batch=1, status='crash', returncode=rc))
+                if vid not in ids_in(a.out): append(a.out, dict(id=vid, model=m, op=op, batch=batch_of(m), status='crash', returncode=rc))
             except subprocess.TimeoutExpired:
-                append(a.out, dict(id=vid, model=m, op=op, batch=1, status='timeout', timeout_s=TIMEOUT_S))
+                append(a.out, dict(id=vid, model=m, op=op, batch=batch_of(m), status='timeout', timeout_s=TIMEOUT_S))
         r = next(json.loads(l) for l in Path(a.out).read_text().splitlines() if json.loads(l)['id'] == vid)
         pc = r.get('per_call', {})
         print(f"[{i}/{len(todo)}] {vid} {r['status']} {pc.get('median_us', 0):.1f} us (median) {r.get('error_head', '')[:100]} {time.perf_counter()-t0:.0f}s", flush=True)
